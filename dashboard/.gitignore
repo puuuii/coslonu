@@ -1,0 +1,5 @@
+data/*.duckdb
+data/*.duckdb.wal
+logs/
+.bruin.yml
+logs/queries

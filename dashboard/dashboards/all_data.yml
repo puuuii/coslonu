@@ -1,0 +1,12 @@
+name: 全データ（preprocess）
+description: DWH の preprocess テーブルを全行・全列そのまま表示する
+connection: local_duckdb
+
+rows:
+  - widgets:
+      - name: preprocess 全データ
+        type: table
+        col: 12
+        sql: |
+          SELECT * FROM preprocess
+          ORDER BY survey_month DESC, prefecture, region, item_name

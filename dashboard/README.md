@@ -1,0 +1,59 @@
+# dashboard — Bruin DAC ダッシュボード
+
+`data/preprocess/preprocess.csv` を DuckDB に取り込み、単一ダッシュボード
+`dashboards/all_data.yml` で `preprocess` テーブルの全行・全列をそのまま表で表示する。
+集計・計算・フィルタは入れていない（いったんまっさらな構成）。
+
+## 前提
+
+- `dac` と `bruin` CLI（クエリ実行に `bruin query` を shell out するため両方必要）
+  - Windows: `powershell -ExecutionPolicy Bypass -File dashboard/install.ps1`
+    （公式リリース zip を `~/.local/bin` に展開。公式 install.sh は sh 前提）
+  - その他 OS: 公式スクリプト `curl -LsSf https://getbruin.com/install/dac | sh`
+- `uv`（Python 環境）
+
+## 実行手順
+
+```powershell
+# 1. 前処理 CSV を生成（初回 / 月次更新時。ランキング CSV は不要）
+uv run python main.py --preprocess-only
+
+# 2. preprocess CSV -> DuckDB へ取り込み、ダッシュボード定義を再生成
+uv run python dashboard/build_duckdb.py
+uv run python dashboard/generate_dashboard.py
+
+# 3. バリデーション（クエリ実行まで検証する dac check も可）
+#    ※ dashboard/ の中から実行すること（理由は「注意」を参照）
+cd dashboard
+dac validate --dir .
+dac check --dir .
+
+# 4. サーバー起動
+dac serve --dir . --open
+# -> http://localhost:8321
+```
+
+PowerShell からは `dashboard/run-dac.ps1`（例: `.\run-dac.ps1 serve --dir . --open`）で
+`dashboard/` を cwd にして dac を実行することもできる。
+
+## 構成
+
+- `.bruin.yml` — DuckDB 接続 `local_duckdb`（`data/preprocess.duckdb`, read_only）
+- `build_duckdb.py` — `data/preprocess/preprocess.csv` → `data/preprocess.duckdb`（`preprocess` テーブルのみ）
+- `generate_dashboard.py` — 単一ダッシュボード `dashboards/all_data.yml` を生成（フィルタ・集計なし）
+- `dashboards/all_data.yml` — `preprocess` テーブルの全行・全列を `SELECT *` でそのまま表表示する
+- `install.ps1` — Windows 向け dac / bruin インストール
+
+## 注意
+
+- `dac serve` / `dac check` は `dashboard/` の中から実行すること。
+  `bruin query` は cwd から Git リポジトリの root を探すため、親ディレクトリから
+  `--dir dashboard` で起動すると接続できない。よって `dashboard/` は独立して `git init` 済み。
+- `dashboard/data/*.duckdb` は生成物（Git 管理外）。
+- DuckDB は 1.x に固定している。2.x が作ったファイルを Bruin が ADBC 2.0.0
+  ドライバで開こうとして Windows で失敗するため（`pyproject.toml` 参照）。
+- `dac serve` は `Ctrl+C` で停止する。
+- ダッシュボード名を変えたのに `API error 404: dashboard not found: <旧名>` になる場合は、
+  旧定義のまま起動中の `dac serve` が 8321 を占有している。`Ctrl+C` で止めてから
+  `dac serve --dir . --open` で再起動すること（2回目の起動はポート使用中でも既存サーバに
+  つながってしまい、新しい定義が反映されない）。

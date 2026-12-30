@@ -1,4 +1,9 @@
 .venv/
 __pycache__/
 *.pyc
-data/
+# ダウンロードした原本 Excel はローカルに残すが、容量が大きいため Git には入れない。
+# 出所情報のみ残す .meta.json は Git 管理する（削除する場合はこの行も含める）。
+data/raw/*.xlsx
+data/raw/.*.tmp
+# 前処理CSVは raw Excel から再生成できるため Git 管理外（再生成: uv run python main.py --preprocess-only）。
+data/preprocess/*.csv
