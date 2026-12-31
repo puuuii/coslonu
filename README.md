@@ -1,6 +1,6 @@
 # coslonu
 
-日本の地域ごと × 栄養素ごとに、**100円当たりに摂取できる栄養素量（可食部・廃棄率考慮済）**を計算し、上位5食材（TOP5）を CSV に出力する月次更新 MVP です。
+日本の地域ごと × 栄養素ごとの価格・栄養素データを前処理し、単一の統合 CSV（`data/preprocess/preprocess.csv`）にまとめる月次更新 MVP です。
 
 ## 実行方法
 
@@ -14,20 +14,11 @@ uv run python main.py
 uv run python main.py --refresh
 ```
 
-処理は `raw取り込み → 前処理 → ランキング` の3段階で、`uv run python main.py` が最初から最後まで実行します。
-段階ごとに止めたい場合は：
-
-```powershell
-# raw取り込み＋前処理まで（ranking_top5.csv は作らない）
-uv run python main.py --preprocess-only
-
-# 取得せず、前処理CSVだけからランキングを作り直す
-uv run python main.py --from-preprocess
-```
+処理は `raw取り込み → 前処理` の2段階で、`uv run python main.py` が最初から最後まで実行します。
 
 ## 元データの保存
 
-ダウンロードした原本 Excel は、ランキング生成後も `data/raw/` に残ります。
+ダウンロードした原本 Excel は、前処理後も `data/raw/` に残ります。
 
 - ファイル名は `{種別}_{対象年月/なし}_{SHA256先頭12文字}.xlsx`（例: `estat_retail_202512_abcdef123456.xlsx` / `mext_honhyo_abcdef123456.xlsx`）で、同一内容を再ダウンロードしても重複しません。
 - 同じファイル名で上書きしないため、`--refresh` しても過去月の原本は残ります。
@@ -40,13 +31,7 @@ uv run python main.py --from-preprocess
 
 - `preprocess.csv` — 価格・品目マッピング・栄養素を結合した行（`調査年月`(yyyymm), `都道府県`, `地域`, `品目名`, `廃棄率(%)`, 対象20栄養素（日本語名・100g当たり）, `価格（円/100g）`）。価格は購入単位の価格を 100g 当たりに換算した値です。欠損値は空欄（null）。`都道府県` は e-Stat の地域コードから導出します。
 
-ランキングはこの前処理 CSV を読み直して作るため、raw Excel の再取得なしにランキングだけ作り直せます。
 
-## 出力
-
-- `output/ranking_top5.csv`（UTF-8 BOM）
-  - 列: `調査年月`, `都道府県`, `地域`, `栄養素コード`, `栄養素名`, `栄養素単位`, `順位`, `品目名`, `価格（円/100g）`, `廃棄率(%)`, `100円当たり可食部(g)`, `100円当たり栄養素量`
-  - 対象: 小売物価統計調査の全国主要都市（都道府県庁所在市・人口15万以上の市）× 主要20栄養素 × TOP5
 
 ## ダッシュボードの起動
 
@@ -54,7 +39,7 @@ uv run python main.py --from-preprocess
 初回・月次更新時は前処理と DuckDB 取り込み・定義再生成まで行う：
 
 ```powershell
-uv run python main.py --preprocess-only
+uv run python main.py
 uv run python dashboard/build_duckdb.py
 uv run python dashboard/generate_dashboard.py
 
@@ -66,12 +51,12 @@ dac serve --dir . --open
 
 ## 構成
 
-- `main.py` — データ取得・計算・CSV出力スクリプト
+- `main.py` — データ取得・前処理 CSV 出力スクリプト
 - `mapping.csv` — 小売物価統計調査の品目コードと日本食品標準成分表 `food_id`・購入単位重量（g）の対応表
 - `data/raw/` — ダウンロードした元 Excel の原本アーカイブ（ハッシュ付き・上書きしない。Excel本体はGit管理外、`.meta.json` のみ管理）
 - `data/preprocess/` — 前処理済み単一 CSV `preprocess.csv`（再生成可能なため Git 管理外）
-- `output/ranking_top5.csv` — 生成されたランキングCSV（前処理 CSV から生成）
-- `dashboard/` — Bruin DAC ダッシュボード。`data/preprocess/preprocess.csv` を DuckDB に取り込み、単一の `dashboards/all_data.yml` で `preprocess` テーブルを全行・全列そのまま表表示する。都道府県・地域フィルタ付きで、デフォルトは `東京都` / `東京都区部` のみ表示する（詳細は `dashboard/README.md`）
+
+- `dashboard/` — Bruin DAC ダッシュボード。`data/preprocess/preprocess.csv` を DuckDB に取り込み、`dashboards/all_data.yml` で全行・全列そのまま表表示するほか、`dashboards/top5.yml` で都道府県×地域フィルタ後の各栄養素 100円＆100g当たり TOP5 を栄養素ごとの表（20 表）で表示する。デフォルトは `東京都` / `東京都区部`（詳細は `dashboard/README.md`）
 
 ## 出典
 

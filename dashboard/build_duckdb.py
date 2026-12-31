@@ -46,7 +46,7 @@ def main() -> None:
     if not path.exists():
         raise SystemExit(
             f"前処理 CSV が見つかりません: {path}\n"
-            "（先に `uv run python main.py --preprocess-only` を実行してください）"
+            "（先に `uv run python main.py` を実行してください）"
         )
 
     header = read_header(path)

@@ -1,0 +1,666 @@
+name: 栄養素別 TOP5（100円＆100g当たり）
+description: 都道府県×地域でフィルタしたうえで、各栄養素ごとに100円で摂取できる栄養素量（廃棄率考慮済み）のTOP5を表示する。指標は100円で摂取できる栄養素量・100円で摂取できる品目量（可食部）・100gの品目で摂取できる栄養素量の3つで、順位は1つ目で決める
+connection: local_duckdb
+
+filters:
+  - name: prefecture
+    type: select
+    default: "東京都"
+    options:
+      query: |
+        SELECT 'All' AS "都道府県"
+        UNION ALL
+        SELECT DISTINCT "都道府県" FROM preprocess
+        ORDER BY 1
+  - name: region
+    type: select
+    default: "東京都区部"
+    options:
+      query: |
+        SELECT 'All' AS "地域"
+        UNION ALL
+        SELECT DISTINCT "地域" FROM preprocess
+        WHERE '{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}'
+        ORDER BY 1
+
+rows:
+  - widgets:
+      - name: エネルギー TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（kcal）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（kcal）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "エネルギー" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "エネルギー" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "エネルギー" IS NOT NULL AND "エネルギー" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: たんぱく質 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（g）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（g）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "たんぱく質" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "たんぱく質" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "たんぱく質" IS NOT NULL AND "たんぱく質" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: 脂質 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（g）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（g）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "脂質" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "脂質" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "脂質" IS NOT NULL AND "脂質" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: 炭水化物 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（g）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（g）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "炭水化物" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "炭水化物" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "炭水化物" IS NOT NULL AND "炭水化物" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: 食物繊維 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（g）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（g）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "食物繊維" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "食物繊維" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "食物繊維" IS NOT NULL AND "食物繊維" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: カリウム TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "カリウム" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "カリウム" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "カリウム" IS NOT NULL AND "カリウム" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: カルシウム TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "カルシウム" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "カルシウム" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "カルシウム" IS NOT NULL AND "カルシウム" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: マグネシウム TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "マグネシウム" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "マグネシウム" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "マグネシウム" IS NOT NULL AND "マグネシウム" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: リン TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "リン" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "リン" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "リン" IS NOT NULL AND "リン" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: 鉄 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "鉄" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "鉄" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "鉄" IS NOT NULL AND "鉄" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: 亜鉛 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "亜鉛" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "亜鉛" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "亜鉛" IS NOT NULL AND "亜鉛" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: ビタミンA TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（μg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（μg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "ビタミンA" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "ビタミンA" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "ビタミンA" IS NOT NULL AND "ビタミンA" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: ビタミンD TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（μg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（μg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "ビタミンD" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "ビタミンD" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "ビタミンD" IS NOT NULL AND "ビタミンD" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: ビタミンE TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "ビタミンE" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "ビタミンE" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "ビタミンE" IS NOT NULL AND "ビタミンE" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: ビタミンB1 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "ビタミンB1" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "ビタミンB1" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "ビタミンB1" IS NOT NULL AND "ビタミンB1" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: ビタミンB2 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "ビタミンB2" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "ビタミンB2" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "ビタミンB2" IS NOT NULL AND "ビタミンB2" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: ビタミンB6 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "ビタミンB6" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "ビタミンB6" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "ビタミンB6" IS NOT NULL AND "ビタミンB6" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: ビタミンB12 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（μg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（μg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "ビタミンB12" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "ビタミンB12" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "ビタミンB12" IS NOT NULL AND "ビタミンB12" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: 葉酸 TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（μg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（μg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "葉酸" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "葉酸" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "葉酸" IS NOT NULL AND "葉酸" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+
+  - widgets:
+      - name: ビタミンC TOP5（100円で摂取できる栄養素量）
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "順位", "品目名",
+            ROUND("100円当たり栄養素量", 3) AS "100円で摂取できる栄養素量（mg）",
+            ROUND("100円当たり可食部(g)", 1) AS "100円で摂取できる品目量（可食部・g）",
+            ROUND("100g当たり栄養素量", 3) AS "100gの品目で摂取できる栄養素量（mg）"
+          FROM (
+            SELECT *, ROW_NUMBER() OVER (
+              ORDER BY "100円当たり栄養素量" DESC, "品目名"
+            ) AS "順位"
+            FROM (
+              SELECT
+                "調査年月", "都道府県", "地域", "品目名",
+                "価格（円/100g）",
+                COALESCE("廃棄率(%)", 0) AS "廃棄率(%)",
+                "ビタミンC" * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100g当たり栄養素量",
+                100.0 / "価格（円/100g）" * 100.0 * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり可食部(g)",
+                "ビタミンC" * (100.0 / "価格（円/100g）") * (1 - COALESCE("廃棄率(%)", 0) / 100.0) AS "100円当たり栄養素量"
+              FROM preprocess
+              WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
+                AND "調査年月" = (SELECT MAX("調査年月") FROM preprocess)
+                AND "ビタミンC" IS NOT NULL AND "ビタミンC" > 0
+                AND "価格（円/100g）" IS NOT NULL AND "価格（円/100g）" > 0
+            )
+          )
+          WHERE "順位" <= 5
+          ORDER BY "順位"
+

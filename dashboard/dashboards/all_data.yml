@@ -56,6 +56,5 @@ rows:
           COALESCE(CAST("ビタミンC" AS VARCHAR), '') AS "ビタミンC",
           COALESCE(CAST("価格（円/100g）" AS VARCHAR), '') AS "価格（円/100g）"
           FROM preprocess
-          WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}')
-            AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}')
+          WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' )
           ORDER BY "調査年月" DESC, "都道府県", "地域", "品目名"

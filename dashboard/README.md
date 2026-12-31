@@ -1,11 +1,19 @@
 # dashboard — Bruin DAC ダッシュボード
 
-`data/preprocess/preprocess.csv` を DuckDB に取り込み、単一ダッシュボード
-`dashboards/all_data.yml` で `preprocess` テーブルの全行・全列をそのまま表で表示する。
-集計・計算は入れていないが、`都道府県` / `地域` のフィルタは入れてある（フィルタ名は DAC 識別子として `prefecture` / `region` のまま、SQL の列名は日本語）。
-デフォルトは `東京都` / `東京都区部` のみ（全 6,528 行を毎回転送して重くなるのを避けるため）で、
-どちらも `All` を選ぶと絞り込みを外せる。フィルタ候補は `generate_dashboard.py` が
-前処理 CSV から生成する。
+`data/preprocess/preprocess.csv` を DuckDB に取り込み、2 つのダッシュボードで表示する。
+両方とも `都道府県` / `地域` のフィルタ付き（フィルタ名は DAC 識別子として
+`prefecture` / `region` のまま、SQL の列名は日本語）。デフォルトは `東京都` /
+`東京都区部`、どちらも `All` を選ぶと絞り込みを外せる。フィルタ候補は
+`options.query` で DuckDB から都度取得する。
+
+- `dashboards/all_data.yml` — `preprocess` テーブルの全行・全列をそのまま表で表示する（集計・計算なし）。
+- `dashboards/top5.yml` — 栄養素別 TOP5。都道府県×地域でフィルタしたうえで、
+  各栄養素ごとに 100円で摂取できる栄養素量（廃棄率考慮済み）の TOP5 を **栄養素の数（20）だけの表** で表示する。
+  表示は順位・品目名・計 3 つの指標のみ（調査年月・都道府県・地域・廃棄率・価格は表示しない）。
+  3 つの指標は ①100円で摂取できる栄養素量（順位の基準）、②100円で摂取できる品目量（可食部・g）、
+  ③100gの品目で摂取できる栄養素量（廃棄率考慮済み: 栄養素 × (1 − 廃棄率/100)）。
+  計算は `generate_dashboard.py` の定義で、最新の `調査年月` のみ対象。
+  フィルタ適用後の集合全体から TOP5 を取る（`All` × `All` の場合は全地域横断の TOP5）。
 
 ## 前提
 
@@ -18,8 +26,8 @@
 ## 実行手順
 
 ```powershell
-# 1. 前処理 CSV を生成（初回 / 月次更新時。ランキング CSV は不要）
-uv run python main.py --preprocess-only
+# 1. 前処理 CSV を生成（初回 / 月次更新時）
+uv run python main.py
 
 # 2. preprocess CSV -> DuckDB へ取り込み、ダッシュボード定義を再生成
 uv run python dashboard/build_duckdb.py
@@ -43,8 +51,9 @@ PowerShell からは `dashboard/run-dac.ps1`（例: `.\run-dac.ps1 serve --dir .
 
 - `.bruin.yml` — DuckDB 接続 `local_duckdb`（`data/preprocess.duckdb`, read_only）
 - `build_duckdb.py` — `data/preprocess/preprocess.csv` → `data/preprocess.duckdb`（`preprocess` テーブルのみ）
-- `generate_dashboard.py` — 単一ダッシュボード `dashboards/all_data.yml` を生成（都道府県・地域フィルタ付き、デフォルトは東京都・東京都区部）
-- `dashboards/all_data.yml` — `preprocess` テーブルの全行・全列を `SELECT *` でそのまま表表示する
+- `generate_dashboard.py` — `dashboards/all_data.yml` と `dashboards/top5.yml` を生成（都道府県・地域フィルタ付き、デフォルトは東京都・東京都区部）
+- `dashboards/all_data.yml` — `preprocess` テーブルの全行・全列を表表示する
+- `dashboards/top5.yml` — 栄養素ごとに 100円で摂取できる栄養素量の TOP5 を表表示する（20 表、指標は計 3 つ）
 - `install.ps1` — Windows 向け dac / bruin インストール
 
 ## 注意
