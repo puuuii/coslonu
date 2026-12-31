@@ -1,0 +1,117 @@
+name: 最安値の1日食料構成（線形計画法）
+description: 都道府県×地域×性別ごとに、エネルギーを食事摂取基準2020年（30-49歳、身体活動レベルI〜III）の範囲内に抑え、他の栄養素の1日目標量を満たす中で1日当たり総額が最小になる品目と必要グラム数を線形計画法で計算したもの（compute_optimal.py が事前計算し optimal_* テーブルに格納）。脂質・炭水化物はエネルギー比の目標範囲で制約。デフォルトは東京都・東京都区部・男性
+connection: local_duckdb
+
+filters:
+  - name: prefecture
+    type: select
+    default: "東京都"
+    options:
+      query: |
+        SELECT 'All' AS "都道府県"
+        UNION ALL
+        SELECT DISTINCT "都道府県" FROM optimal_summary
+        ORDER BY 1
+  - name: region
+    type: select
+    default: "東京都区部"
+    options:
+      query: |
+        SELECT 'All' AS "地域"
+        UNION ALL
+        SELECT DISTINCT "地域" FROM optimal_summary
+        WHERE '{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}'
+        ORDER BY 1
+  - name: sex
+    type: select
+    default: "男性"
+    options:
+      query: |
+        SELECT DISTINCT "性別" FROM optimal_summary
+        ORDER BY 1
+rows:
+  - widgets:
+      - name: 選ばれた品目と必要グラム数
+        type: table
+        col: 12
+        sql: |
+          SELECT * FROM (
+          SELECT
+            "品目名",
+            ROUND("必要グラム数(g)", 1) AS "必要グラム数(g)",
+            ROUND("価格（円/100g）", 1) AS "価格（円/100g）",
+            ROUND("品目金額(円)", 0) AS "品目金額(円)",
+            ROUND("エネルギー", 2) AS "エネルギー",
+            ROUND("たんぱく質", 2) AS "たんぱく質",
+            ROUND("脂質", 2) AS "脂質",
+            ROUND("炭水化物", 2) AS "炭水化物",
+            ROUND("食物繊維", 2) AS "食物繊維",
+            ROUND("カリウム", 2) AS "カリウム",
+            ROUND("カルシウム", 2) AS "カルシウム",
+            ROUND("マグネシウム", 2) AS "マグネシウム",
+            ROUND("リン", 2) AS "リン",
+            ROUND("鉄", 2) AS "鉄",
+            ROUND("亜鉛", 2) AS "亜鉛",
+            ROUND("ビタミンA", 2) AS "ビタミンA",
+            ROUND("ビタミンD", 2) AS "ビタミンD",
+            ROUND("ビタミンE", 2) AS "ビタミンE",
+            ROUND("ビタミンB1", 2) AS "ビタミンB1",
+            ROUND("ビタミンB2", 2) AS "ビタミンB2",
+            ROUND("ビタミンB6", 2) AS "ビタミンB6",
+            ROUND("ビタミンB12", 2) AS "ビタミンB12",
+            ROUND("葉酸", 2) AS "葉酸",
+            ROUND("ビタミンC", 2) AS "ビタミンC"
+          FROM optimal_items
+          WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' ) AND "性別" = '{{ filters.sex }}'
+          UNION ALL
+          SELECT
+            '合計',
+            ROUND(SUM("必要グラム数(g)"), 1) AS "必要グラム数(g)",
+            CAST(NULL AS DOUBLE) AS "価格（円/100g）",
+            ROUND(SUM("品目金額(円)"), 0) AS "品目金額(円)",
+            ROUND(SUM("エネルギー"), 2) AS "エネルギー",
+            ROUND(SUM("たんぱく質"), 2) AS "たんぱく質",
+            ROUND(SUM("脂質"), 2) AS "脂質",
+            ROUND(SUM("炭水化物"), 2) AS "炭水化物",
+            ROUND(SUM("食物繊維"), 2) AS "食物繊維",
+            ROUND(SUM("カリウム"), 2) AS "カリウム",
+            ROUND(SUM("カルシウム"), 2) AS "カルシウム",
+            ROUND(SUM("マグネシウム"), 2) AS "マグネシウム",
+            ROUND(SUM("リン"), 2) AS "リン",
+            ROUND(SUM("鉄"), 2) AS "鉄",
+            ROUND(SUM("亜鉛"), 2) AS "亜鉛",
+            ROUND(SUM("ビタミンA"), 2) AS "ビタミンA",
+            ROUND(SUM("ビタミンD"), 2) AS "ビタミンD",
+            ROUND(SUM("ビタミンE"), 2) AS "ビタミンE",
+            ROUND(SUM("ビタミンB1"), 2) AS "ビタミンB1",
+            ROUND(SUM("ビタミンB2"), 2) AS "ビタミンB2",
+            ROUND(SUM("ビタミンB6"), 2) AS "ビタミンB6",
+            ROUND(SUM("ビタミンB12"), 2) AS "ビタミンB12",
+            ROUND(SUM("葉酸"), 2) AS "葉酸",
+            ROUND(SUM("ビタミンC"), 2) AS "ビタミンC"
+          FROM optimal_items
+          WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' ) AND "性別" = '{{ filters.sex }}'
+          HAVING COUNT(*) > 0
+          )
+          ORDER BY CASE WHEN "品目名" = '合計' THEN 1 ELSE 0 END,
+                   "品目金額(円)" DESC, "品目名" 
+  - widgets:
+      - name: 栄養素の目標量と達成量
+        type: table
+        col: 12
+        sql: |
+          SELECT
+            "栄養素", "単位",
+            ROUND("目標量", 2) AS "目標量",
+            ROUND("達成量", 2) AS "達成量",
+            ROUND("達成率(%)", 1) AS "達成率(%)"
+          FROM optimal_achievements
+          WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}') AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}' ) AND "性別" = '{{ filters.sex }}'
+          ORDER BY CASE "栄養素"
+            WHEN 'たんぱく質' THEN 1 WHEN '食物繊維' THEN 2 WHEN 'カリウム' THEN 3
+            WHEN 'カルシウム' THEN 4 WHEN 'マグネシウム' THEN 5 WHEN 'リン' THEN 6
+            WHEN '鉄' THEN 7 WHEN '亜鉛' THEN 8 WHEN 'ビタミンA' THEN 9
+            WHEN 'ビタミンD' THEN 10 WHEN 'ビタミンE' THEN 11 WHEN 'ビタミンB1' THEN 12
+            WHEN 'ビタミンB2' THEN 13 WHEN 'ビタミンB6' THEN 14 WHEN 'ビタミンB12' THEN 15
+            WHEN '葉酸' THEN 16 WHEN 'ビタミンC' THEN 17 WHEN '脂質' THEN 18
+            ELSE 19 END

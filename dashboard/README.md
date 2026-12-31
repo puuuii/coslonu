@@ -1,8 +1,7 @@
 # dashboard — Bruin DAC ダッシュボード
 
-`data/preprocess/preprocess.csv` を DuckDB に取り込み、2 つのダッシュボードで表示する。
-両方とも `都道府県` / `地域` のフィルタ付き（フィルタ名は DAC 識別子として
-`prefecture` / `region` のまま、SQL の列名は日本語）。デフォルトは `東京都` /
+`data/preprocess/preprocess.csv` を DuckDB に取り込み、3 つのダッシュボードで表示する。
+`prefecture` / `region` のフィルタ付き（フィルタ名は DAC 識別子として英字のまま、SQL の列名は日本語）。デフォルトは `東京都` /
 `東京都区部`、どちらも `All` を選ぶと絞り込みを外せる。フィルタ候補は
 `options.query` で DuckDB から都度取得する。
 
@@ -14,6 +13,18 @@
   ③100gの品目で摂取できる栄養素量（廃棄率考慮済み: 栄養素 × (1 − 廃棄率/100)）。
   計算は `generate_dashboard.py` の定義で、最新の `調査年月` のみ対象。
   フィルタ適用後の集合全体から TOP5 を取る（`All` × `All` の場合は全地域横断の TOP5）。
+- `dashboards/optimal.yml` — 最安値の1日食料構成（線形計画法）。都道府県×地域×性別
+  （`sex` フィルタ、デフォルト `男性`）ごとに、エネルギーを日本人の食事摂取基準
+  2020年・30-49歳の身体活動レベル I〜III の範囲内に抑え、他の栄養素の1日目標量
+  （同基準の EAI / AI）と脂質・炭水化物のエネルギー比範囲を満たす中で
+  1日当たり総額を最小化した品目と必要グラム数を表示する。DAC は SQL のみなので、
+  `compute_optimal.py` が scipy (HiGHS) で事前計算し、DuckDB の
+  `optimal_summary` / `optimal_items` / `optimal_achievements` に格納してから表示する。
+  品目表は品目名・必要グラム数・価格・品目金額のあとに各栄養素の
+  摂取量（そのグラム数を摂取したときの値、廃棄率考慮済み）で、
+  末尾に各列の合計行（「合計」）がある。達成量表は栄養素ごとの目標量・達成量・達成率。推奨量の一覧は
+  `compute_optimal.py` の `TARGETS` を参照。実行不能のグループはサマリに
+  「実行不能」として残す（現データでは全 162 件が最適解あり）。
 
 ## 前提
 
@@ -29,8 +40,9 @@
 # 1. 前処理 CSV を生成（初回 / 月次更新時）
 uv run python main.py
 
-# 2. preprocess CSV -> DuckDB へ取り込み、ダッシュボード定義を再生成
+# 2. preprocess CSV -> DuckDB へ取り込み、LP で最安値構成を計算し、ダッシュボード定義を再生成
 uv run python dashboard/build_duckdb.py
+uv run python dashboard/compute_optimal.py
 uv run python dashboard/generate_dashboard.py
 
 # 3. バリデーション（クエリ実行まで検証する dac check も可）
@@ -51,9 +63,11 @@ PowerShell からは `dashboard/run-dac.ps1`（例: `.\run-dac.ps1 serve --dir .
 
 - `.bruin.yml` — DuckDB 接続 `local_duckdb`（`data/preprocess.duckdb`, read_only）
 - `build_duckdb.py` — `data/preprocess/preprocess.csv` → `data/preprocess.duckdb`（`preprocess` テーブルのみ）
-- `generate_dashboard.py` — `dashboards/all_data.yml` と `dashboards/top5.yml` を生成（都道府県・地域フィルタ付き、デフォルトは東京都・東京都区部）
+- `compute_optimal.py` — 最新月・都道府県×地域×性別ごとに LP (scipy/HiGHS) で最安値の1日食料構成を計算し、DuckDB に `optimal_*` の 3 テーブルを追加する
+- `generate_dashboard.py` — `dashboards/all_data.yml`、`dashboards/top5.yml`、`dashboards/optimal.yml` を生成（都道府県・地域フィルタ付き、デフォルトは東京都・東京都区部。`optimal.yml` は性別フィルタもありデフォルトは男性）
 - `dashboards/all_data.yml` — `preprocess` テーブルの全行・全列を表表示する
 - `dashboards/top5.yml` — 栄養素ごとに 100円で摂取できる栄養素量の TOP5 を表表示する（20 表、指標は計 3 つ）
+- `dashboards/optimal.yml` — LP で計算した最安値構成（サマリ・品目・達成量の 3 表）
 - `install.ps1` — Windows 向け dac / bruin インストール
 
 ## 注意

@@ -41,6 +41,7 @@ uv run python main.py --refresh
 ```powershell
 uv run python main.py
 uv run python dashboard/build_duckdb.py
+uv run python dashboard/compute_optimal.py
 uv run python dashboard/generate_dashboard.py
 
 # dashboard/ の中から起動すること（親ディレクトリから --dir dashboard では接続できない）
@@ -56,7 +57,7 @@ dac serve --dir . --open
 - `data/raw/` — ダウンロードした元 Excel の原本アーカイブ（ハッシュ付き・上書きしない。Excel本体はGit管理外、`.meta.json` のみ管理）
 - `data/preprocess/` — 前処理済み単一 CSV `preprocess.csv`（再生成可能なため Git 管理外）
 
-- `dashboard/` — Bruin DAC ダッシュボード。`data/preprocess/preprocess.csv` を DuckDB に取り込み、`dashboards/all_data.yml` で全行・全列そのまま表表示するほか、`dashboards/top5.yml` で都道府県×地域フィルタ後の各栄養素 100円＆100g当たり TOP5 を栄養素ごとの表（20 表）で表示する。デフォルトは `東京都` / `東京都区部`（詳細は `dashboard/README.md`）
+- `dashboard/` — Bruin DAC ダッシュボード。`data/preprocess/preprocess.csv` を DuckDB に取り込み、`dashboards/all_data.yml` で全行・全列そのまま表表示するほか、`dashboards/top5.yml` で都道府県×地域フィルタ後の各栄養素 100円＆100g当たり TOP5 を栄養素ごとの表（20 表）で表示する。`dashboards/optimal.yml` では線形計画法で計算した都道府県×地域×性別ごとの最安値の1日食料構成（品目・必要グラム数・1日当たり金額）を示す。デフォルトは `東京都` / `東京都区部`（詳細は `dashboard/README.md`）
 
 ## 出典
 
