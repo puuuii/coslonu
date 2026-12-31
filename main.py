@@ -98,8 +98,10 @@ PREFECTURES: dict[str, str] = {
     "46": "鹿児島県", "47": "沖縄県",
 }
 
-# 前処理CSVの廃棄率列名（旧 refuse_pct）。栄養素列も NUTRIENTS の日本語名を使う。
+# 前処理CSVの廃棄率列名。栄養素列も NUTRIENTS の日本語名を使う。
 REFUSE_COLUMN = "廃棄率(%)"
+# 前処理CSVの価格列名。購入単位（例: 1袋・5kg）の価格を 100g 当たりに換算した円。
+PRICE_COLUMN = "価格（円/100g）"
 
 
 def to_yyyymm(value: object) -> str:
@@ -284,10 +286,11 @@ def load_mapping(path: Path) -> dict[str, dict[str, str | float]]:
             code = row["item_code"].strip()
             mapping[code] = {
                 "item_name": row["item_name"].strip(),
-                "price_unit": row["unit_label"].strip(),
+                # 価格単位のラベル（unit_label）は前処理以降では使わないため保持しない。
+                # unit_grams は前処理で価格を 100g 当たりに換算するまでだけ使う。
                 "unit_grams": float(row["unit_grams"]),
                 "food_id": row["food_id"].strip(),
-                "food_name_note": row["food_name_note"].strip(),
+                # food_name_note は前処理以降では使わないため保持しない。
             }
     return mapping
 
@@ -322,8 +325,8 @@ def load_mext_nutrients(path: Path, needed_food_ids: set[str]) -> dict[str, dict
         if food_id not in needed_food_ids:
             continue
         # 欠損（Tr / - 等）は 0.0 に置き換えず None のまま残す（CSV では空欄=null）。
+        # 食品名（row[3]）は前処理以降では使わないため取り込まない。
         entry: dict[str, float | str | None] = {
-            "food_name": str(row[3]).strip() if row[3] is not None else None,
             "REFUSE": to_float(row[col_index["REFUSE"]]),
         }
         for tag, _, _ in NUTRIENTS:
@@ -386,9 +389,10 @@ def load_estat_prices(path: Path, mapping: dict[str, dict[str, str | float]]) ->
 
 # ---------------------------------------------------------------------------
 # 前処理レイヤー: raw Excel -> data/preprocess/preprocess.csv（単一ファイル）
-# 列: survey_month(yyyymm), prefecture, region, food_name, item_name,
-#     food_name_note, 廃棄率(%), 栄養素20列（日本語名・100g当たり）、
-#     price_unit, unit_grams, price_yen
+# 列（すべて日本語）: 調査年月(yyyymm), 都道府県, 地域, 品目名,
+#     廃棄率(%), 栄養素20列（日本語名・100g当たり）、価格（円/100g）
+# 購入単位の価格は unit_grams で 100g 当たりに換算してから書き出すため、
+# price_unit / unit_grams 列は持たない。
 # 欠損値は空欄（null）で書き出す。food_id / item_code は統合時に落とすため、
 # ランキングはこの行をそのまま使って計算する。
 # ---------------------------------------------------------------------------
@@ -418,7 +422,7 @@ def write_preprocess(
     前処理 CSV `preprocess_dir/preprocess.csv` を書き出す。
 
     mapping に無い品目・価格が無い/0以下の価格は入れない。
-    成分表に無い food_id は food_name・栄養素・廃棄率を null（空欄）にする。
+    成分表に無い food_id は栄養素・廃棄率を null（空欄）にする。
     欠損値は 0.0 に置き換えず None のままにする（_write_csv が空欄にする）。
     """
     needed_food_ids = {str(v["food_id"]) for v in mapping.values()}
@@ -433,27 +437,26 @@ def write_preprocess(
     for city in cities:
         for code, price in prices_by_city.get(city, {}).items():
             meta = mapping[code]
+            unit_grams = float(meta["unit_grams"])
+            if unit_grams <= 0:
+                continue
             food = foods.get(str(meta["food_id"]))
             rows.append(
                 {
-                    "survey_month": survey_month,
-                    "prefecture": prefecture_by_city.get(city),
-                    "region": city,
-                    "food_name": food.get("food_name") if food else None,
-                    "item_name": meta["item_name"],
-                    "food_name_note": meta["food_name_note"],
+                    "調査年月": survey_month,
+                    "都道府県": prefecture_by_city.get(city),
+                    "地域": city,
+                    "品目名": meta["item_name"],
                     REFUSE_COLUMN: food.get("REFUSE") if food else None,
                     **{name: (food.get(tag) if food else None) for tag, name, _ in NUTRIENTS},
-                    "price_unit": meta["price_unit"],
-                    "unit_grams": float(meta["unit_grams"]),
-                    "price_yen": price,
+                    # 購入単位の価格を 100g 当たりに換算する。
+                    PRICE_COLUMN: price * 100.0 / unit_grams,
                 }
             )
 
     fieldnames = [
-        "survey_month", "prefecture", "region", "food_name", "item_name",
-        "food_name_note", REFUSE_COLUMN, *nutrient_names,
-        "price_unit", "unit_grams", "price_yen",
+        "調査年月", "都道府県", "地域", "品目名",
+        REFUSE_COLUMN, *nutrient_names, PRICE_COLUMN,
     ]
     for legacy in _LEGACY_PREPROCESS_NAMES:
         (preprocess_dir / legacy).unlink(missing_ok=True)
@@ -463,18 +466,25 @@ def write_preprocess(
 
 
 def _csv_float(value: object) -> float | None:
-    """CSV の空欄（null）を None、それ以外は float にする。"""
-    if value is None or str(value).strip() == "":
+    """CSV の空欄（null）を None、それ以外は float にする。
+
+    出典 Excel 由来の欠損記号（`-` / `Tr` / `(Tr)` 等）が万一残っていても
+    None にする（`to_float` と同じ扱い）。正常な前処理 CSV には入らない。
+    """
+    if value is None:
         return None
-    return float(str(value))
+    s = re.sub(r"[()†*,\s]", "", str(value).strip())
+    if s in ("", "-", "−", "…", "...", "Tr", "Y"):
+        return None
+    return float(s)
 
 
 def read_preprocess(preprocess_dir: Path = PREPROCESS_DIR) -> list[dict]:
     """統合済み前処理CSV（preprocess.csv）を読み、行のリストとして返す。
 
     栄養素は日本語列名から INFOODS タグへ戻し、欠損（空欄）は None のまま保持する。
-    各行は survey_month, prefecture, region, food_name, item_name, food_name_note,
-    REFUSE, 栄養素タグ..., price_unit, unit_grams, price_yen を持つ。
+    各行は 調査年月, 都道府県, 地域, 品目名,
+    廃棄率(%), 栄養素タグ..., 価格（円/100g） を持つ。
     """
     path = preprocess_dir / PREPROCESS_PATH_NAME
     if not path.exists():
@@ -483,21 +493,17 @@ def read_preprocess(preprocess_dir: Path = PREPROCESS_DIR) -> list[dict]:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames or []
         missing = [name for _, name, _ in NUTRIENTS if name not in fieldnames]
-        if REFUSE_COLUMN not in fieldnames or missing:
-            raise RuntimeError(f"{path} に必要な列がありません: {[REFUSE_COLUMN, *missing]}")
+        if REFUSE_COLUMN not in fieldnames or PRICE_COLUMN not in fieldnames or missing:
+            raise RuntimeError(f"{path} に必要な列がありません: {[REFUSE_COLUMN, PRICE_COLUMN, *missing]}")
         rows = [
             {
-                "survey_month": row["survey_month"],
-                "prefecture": row.get("prefecture") or None,
-                "region": row["region"],
-                "food_name": row.get("food_name") or None,
-                "item_name": row["item_name"],
-                "food_name_note": row.get("food_name_note") or "",
-                "REFUSE": _csv_float(row.get(REFUSE_COLUMN)),
+                "調査年月": row["調査年月"],
+                "都道府県": row.get("都道府県") or None,
+                "地域": row["地域"],
+                "品目名": row["品目名"],
+                REFUSE_COLUMN: _csv_float(row.get(REFUSE_COLUMN)),
                 **{tag: _csv_float(row.get(name)) for tag, name, _ in NUTRIENTS},
-                "price_unit": row["price_unit"],
-                "unit_grams": _csv_float(row["unit_grams"]),
-                "price_yen": _csv_float(row["price_yen"]),
+                PRICE_COLUMN: _csv_float(row.get(PRICE_COLUMN)),
             }
             for row in reader
         ]
@@ -514,14 +520,13 @@ def build_top5_csv(rows: list[dict], out_path: Path) -> int:
     """
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     fieldnames = [
-        "survey_month", "prefecture", "region", "nutrient_key", "nutrient_name",
-        "nutrient_unit", "rank", "item_name", "price_yen", "price_unit",
-        "unit_grams", "refuse_pct", "edible_g_per_100yen", "amount_per_100yen",
-        "mext_food_name",
+        "調査年月", "都道府県", "地域", "栄養素コード", "栄養素名",
+        "栄養素単位", "順位", "品目名", PRICE_COLUMN, REFUSE_COLUMN,
+        "100円当たり可食部(g)", "100円当たり栄養素量",
     ]
     rows_by_region: dict[str, list[dict]] = {}
     for row in rows:
-        rows_by_region.setdefault(row["region"], []).append(row)
+        rows_by_region.setdefault(row["地域"], []).append(row)
     rows_written = 0
     with out_path.open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -531,33 +536,31 @@ def build_top5_csv(rows: list[dict], out_path: Path) -> int:
                 scored = []
                 for row in city_rows:
                     nutrient_per_100g = row.get(n_key)
-                    price = row.get("price_yen")
-                    unit_grams = row.get("unit_grams")
-                    if nutrient_per_100g is None or nutrient_per_100g <= 0 or not price or not unit_grams:
+                    # 価格は前処理で 100g 当たり（円/100g）に換算済み。
+                    price_per_100g = row.get(PRICE_COLUMN)
+                    if nutrient_per_100g is None or nutrient_per_100g <= 0 or not price_per_100g:
                         continue
-                    refuse_pct = row.get("REFUSE") or 0.0
-                    edible_g_per_100yen = (PER_YEN / price) * unit_grams * (1.0 - refuse_pct / 100.0)
+                    refuse_pct = row.get(REFUSE_COLUMN) or 0.0
+                    # 100円で買える可食部(g) = 100 / (円/100g) * 100 * (1 - 廃棄率)
+                    edible_g_per_100yen = (PER_YEN / price_per_100g) * 100.0 * (1.0 - refuse_pct / 100.0)
                     amount_per_100yen = nutrient_per_100g * (edible_g_per_100yen / 100.0)
                     scored.append((amount_per_100yen, row, refuse_pct, edible_g_per_100yen))
                 scored.sort(key=lambda x: x[0], reverse=True)
                 for rank, (amount, row, refuse_pct, edible_g) in enumerate(scored[:TOP_N], start=1):
                     writer.writerow(
                         {
-                            "survey_month": row["survey_month"],
-                            "prefecture": row["prefecture"],
-                            "region": city,
-                            "nutrient_key": n_key,
-                            "nutrient_name": n_name,
-                            "nutrient_unit": n_unit,
-                            "rank": rank,
-                            "item_name": row["item_name"],
-                            "price_yen": round(row["price_yen"], 1),
-                            "price_unit": row["price_unit"],
-                            "unit_grams": row["unit_grams"],
-                            "refuse_pct": refuse_pct,
-                            "edible_g_per_100yen": round(edible_g, 1),
-                            "amount_per_100yen": round(amount, 3),
-                            "mext_food_name": row["food_name"],
+                            "調査年月": row["調査年月"],
+                            "都道府県": row["都道府県"],
+                            "地域": city,
+                            "栄養素コード": n_key,
+                            "栄養素名": n_name,
+                            "栄養素単位": n_unit,
+                            "順位": rank,
+                            "品目名": row["品目名"],
+                            PRICE_COLUMN: round(row[PRICE_COLUMN], 1),
+                            REFUSE_COLUMN: refuse_pct,
+                            "100円当たり可食部(g)": round(edible_g, 1),
+                            "100円当たり栄養素量": round(amount, 3),
                         }
                     )
                     rows_written += 1
@@ -579,7 +582,7 @@ def main() -> None:
         # ランキングは raw Excel ではなく前処理CSVだけから作る。
         rows = read_preprocess(args.preprocess_dir)
         rows_written = build_top5_csv(rows=rows, out_path=args.out)
-        print(f"Done! {rows[0]['survey_month']} | {len({r['region'] for r in rows})} regions x {len(NUTRIENTS)} nutrients x TOP{TOP_N} -> {rows_written} rows")
+        print(f"Done! {rows[0]['調査年月']} | {len({r['地域'] for r in rows})} regions x {len(NUTRIENTS)} nutrients x TOP{TOP_N} -> {rows_written} rows")
         print(f"Output: {args.out}")
         print(f"Preprocess: {args.preprocess_dir}")
         return
@@ -599,7 +602,7 @@ def main() -> None:
     # 3. ランキングは書き出した前処理CSVを読み直して作る。
     rows = read_preprocess(args.preprocess_dir)
     rows_written = build_top5_csv(rows=rows, out_path=args.out)
-    print(f"Done! {rows[0]['survey_month']} | {len({r['region'] for r in rows})} regions x {len(NUTRIENTS)} nutrients x TOP{TOP_N} -> {rows_written} rows")
+    print(f"Done! {rows[0]['調査年月']} | {len({r['地域'] for r in rows})} regions x {len(NUTRIENTS)} nutrients x TOP{TOP_N} -> {rows_written} rows")
     print(f"Output: {args.out}")
     print(f"Preprocess: {args.preprocess_dir}")
     print(f"Raw sources kept in: {RAW_DIR} (mext: {mext_path.name} / e-stat: {estat_path.name})")

@@ -21,8 +21,10 @@ DEFAULT_DB = Path(__file__).resolve().parent / "data" / "preprocess.duckdb"
 
 PREPROCESS_FILE = "preprocess.csv"
 
-# 文字列のまま保持する列。それ以外は数値として CAST する（空欄は NULL）。
-VARCHAR_COLS = {"survey_month", "prefecture", "region", "food_name", "item_name", "food_name_note", "price_unit"}
+# 文字列のまま保持する列。それ以外（栄養素・廃棄率・価格）は DOUBLE にする。
+# 出典 Excel 由来の欠損記号（`-` / `Tr` / `(Tr)` 等）が混入しても NULL になるよう、
+# 括弧・カンマ・空白を除去してから数値化する（正常な前処理 CSV には入らない）。
+VARCHAR_COLS = {"調査年月", "都道府県", "地域", "品目名"}
 
 
 def qident(name: str) -> str:
@@ -60,7 +62,12 @@ def main() -> None:
         selects = ",\n                ".join(
             f"CAST({qident(c)} AS VARCHAR) AS {qident(c)}"
             if c in VARCHAR_COLS
-            else f"CAST(NULLIF({qident(c)}, '') AS DOUBLE) AS {qident(c)}"
+            else (
+                f"CASE WHEN regexp_replace({qident(c)}, '[()†*,\\s]', '', 'g') "
+                f"IN ('', '-', '−', '…', '...', 'Tr', 'Y') THEN NULL "
+                f"ELSE CAST(regexp_replace({qident(c)}, '[()†*,\\s]', '', 'g') AS DOUBLE) END "
+                f"AS {qident(c)}"
+            )
             for c in header
         )
         con.execute(

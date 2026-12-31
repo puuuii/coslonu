@@ -2,7 +2,10 @@
 
 `data/preprocess/preprocess.csv` を DuckDB に取り込み、単一ダッシュボード
 `dashboards/all_data.yml` で `preprocess` テーブルの全行・全列をそのまま表で表示する。
-集計・計算・フィルタは入れていない（いったんまっさらな構成）。
+集計・計算は入れていないが、`都道府県` / `地域` のフィルタは入れてある（フィルタ名は DAC 識別子として `prefecture` / `region` のまま、SQL の列名は日本語）。
+デフォルトは `東京都` / `東京都区部` のみ（全 6,528 行を毎回転送して重くなるのを避けるため）で、
+どちらも `All` を選ぶと絞り込みを外せる。フィルタ候補は `generate_dashboard.py` が
+前処理 CSV から生成する。
 
 ## 前提
 
@@ -40,7 +43,7 @@ PowerShell からは `dashboard/run-dac.ps1`（例: `.\run-dac.ps1 serve --dir .
 
 - `.bruin.yml` — DuckDB 接続 `local_duckdb`（`data/preprocess.duckdb`, read_only）
 - `build_duckdb.py` — `data/preprocess/preprocess.csv` → `data/preprocess.duckdb`（`preprocess` テーブルのみ）
-- `generate_dashboard.py` — 単一ダッシュボード `dashboards/all_data.yml` を生成（フィルタ・集計なし）
+- `generate_dashboard.py` — 単一ダッシュボード `dashboards/all_data.yml` を生成（都道府県・地域フィルタ付き、デフォルトは東京都・東京都区部）
 - `dashboards/all_data.yml` — `preprocess` テーブルの全行・全列を `SELECT *` でそのまま表表示する
 - `install.ps1` — Windows 向け dac / bruin インストール
 

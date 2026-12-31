@@ -1,6 +1,27 @@
 name: 全データ（preprocess）
-description: DWH の preprocess テーブルを全行・全列そのまま表示する
+description: DWH の preprocess テーブルを全行・全列そのまま表示する（デフォルトは東京都・東京都区部のみ）
 connection: local_duckdb
+
+filters:
+  - name: prefecture
+    type: select
+    default: "東京都"
+    options:
+      query: |
+        SELECT 'All' AS "都道府県"
+        UNION ALL
+        SELECT DISTINCT "都道府県" FROM preprocess
+        ORDER BY 1
+  - name: region
+    type: select
+    default: "東京都区部"
+    options:
+      query: |
+        SELECT 'All' AS "地域"
+        UNION ALL
+        SELECT DISTINCT "地域" FROM preprocess
+        WHERE '{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}'
+        ORDER BY 1
 
 rows:
   - widgets:
@@ -8,5 +29,33 @@ rows:
         type: table
         col: 12
         sql: |
-          SELECT * FROM preprocess
-          ORDER BY survey_month DESC, prefecture, region, item_name
+          SELECT "調査年月",
+          "都道府県",
+          "地域",
+          "品目名",
+          COALESCE(CAST("廃棄率(%)" AS VARCHAR), '') AS "廃棄率(%)",
+          COALESCE(CAST("エネルギー" AS VARCHAR), '') AS "エネルギー",
+          COALESCE(CAST("たんぱく質" AS VARCHAR), '') AS "たんぱく質",
+          COALESCE(CAST("脂質" AS VARCHAR), '') AS "脂質",
+          COALESCE(CAST("炭水化物" AS VARCHAR), '') AS "炭水化物",
+          COALESCE(CAST("食物繊維" AS VARCHAR), '') AS "食物繊維",
+          COALESCE(CAST("カリウム" AS VARCHAR), '') AS "カリウム",
+          COALESCE(CAST("カルシウム" AS VARCHAR), '') AS "カルシウム",
+          COALESCE(CAST("マグネシウム" AS VARCHAR), '') AS "マグネシウム",
+          COALESCE(CAST("リン" AS VARCHAR), '') AS "リン",
+          COALESCE(CAST("鉄" AS VARCHAR), '') AS "鉄",
+          COALESCE(CAST("亜鉛" AS VARCHAR), '') AS "亜鉛",
+          COALESCE(CAST("ビタミンA" AS VARCHAR), '') AS "ビタミンA",
+          COALESCE(CAST("ビタミンD" AS VARCHAR), '') AS "ビタミンD",
+          COALESCE(CAST("ビタミンE" AS VARCHAR), '') AS "ビタミンE",
+          COALESCE(CAST("ビタミンB1" AS VARCHAR), '') AS "ビタミンB1",
+          COALESCE(CAST("ビタミンB2" AS VARCHAR), '') AS "ビタミンB2",
+          COALESCE(CAST("ビタミンB6" AS VARCHAR), '') AS "ビタミンB6",
+          COALESCE(CAST("ビタミンB12" AS VARCHAR), '') AS "ビタミンB12",
+          COALESCE(CAST("葉酸" AS VARCHAR), '') AS "葉酸",
+          COALESCE(CAST("ビタミンC" AS VARCHAR), '') AS "ビタミンC",
+          COALESCE(CAST("価格（円/100g）" AS VARCHAR), '') AS "価格（円/100g）"
+          FROM preprocess
+          WHERE ('{{ filters.prefecture }}' = 'All' OR "都道府県" = '{{ filters.prefecture }}')
+            AND ('{{ filters.region }}' = 'All' OR "地域" = '{{ filters.region }}')
+          ORDER BY "調査年月" DESC, "都道府県", "地域", "品目名"

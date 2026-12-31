@@ -38,14 +38,14 @@ uv run python main.py --from-preprocess
 
 `data/preprocess/` に単一の統合 CSV を置きます（raw Excel から再生成可能で、Git 管理外）。
 
-- `preprocess.csv` — 価格・品目マッピング・栄養素を結合した行（`survey_month`(yyyymm), `prefecture`, `region`, `food_name`, `item_name`, `food_name_note`, `廃棄率(%)`, 対象20栄養素（日本語名・100g当たり）, `price_unit`, `unit_grams`, `price_yen`）。欠損値は空欄（null）。`prefecture` は e-Stat の地域コードから導出します。
+- `preprocess.csv` — 価格・品目マッピング・栄養素を結合した行（`調査年月`(yyyymm), `都道府県`, `地域`, `品目名`, `廃棄率(%)`, 対象20栄養素（日本語名・100g当たり）, `価格（円/100g）`）。価格は購入単位の価格を 100g 当たりに換算した値です。欠損値は空欄（null）。`都道府県` は e-Stat の地域コードから導出します。
 
 ランキングはこの前処理 CSV を読み直して作るため、raw Excel の再取得なしにランキングだけ作り直せます。
 
 ## 出力
 
 - `output/ranking_top5.csv`（UTF-8 BOM）
-  - 列: `survey_month`, `prefecture`, `region`, `nutrient_key`, `nutrient_name`, `nutrient_unit`, `rank`, `item_name`, `price_yen`, `price_unit`, `unit_grams`, `refuse_pct`, `edible_g_per_100yen`, `amount_per_100yen`, `mext_food_name`
+  - 列: `調査年月`, `都道府県`, `地域`, `栄養素コード`, `栄養素名`, `栄養素単位`, `順位`, `品目名`, `価格（円/100g）`, `廃棄率(%)`, `100円当たり可食部(g)`, `100円当たり栄養素量`
   - 対象: 小売物価統計調査の全国主要都市（都道府県庁所在市・人口15万以上の市）× 主要20栄養素 × TOP5
 
 ## ダッシュボードの起動
@@ -71,7 +71,7 @@ dac serve --dir . --open
 - `data/raw/` — ダウンロードした元 Excel の原本アーカイブ（ハッシュ付き・上書きしない。Excel本体はGit管理外、`.meta.json` のみ管理）
 - `data/preprocess/` — 前処理済み単一 CSV `preprocess.csv`（再生成可能なため Git 管理外）
 - `output/ranking_top5.csv` — 生成されたランキングCSV（前処理 CSV から生成）
-- `dashboard/` — Bruin DAC ダッシュボード。`data/preprocess/preprocess.csv` を DuckDB に取り込み、単一の `dashboards/all_data.yml` で `preprocess` テーブルを全行・全列そのまま表表示する（詳細は `dashboard/README.md`）
+- `dashboard/` — Bruin DAC ダッシュボード。`data/preprocess/preprocess.csv` を DuckDB に取り込み、単一の `dashboards/all_data.yml` で `preprocess` テーブルを全行・全列そのまま表表示する。都道府県・地域フィルタ付きで、デフォルトは `東京都` / `東京都区部` のみ表示する（詳細は `dashboard/README.md`）
 
 ## 出典
 
