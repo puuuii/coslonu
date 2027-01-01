@@ -39,6 +39,7 @@ rows:
           SELECT
             "品目名",
             ROUND("必要グラム数(g)", 1) AS "必要グラム数(g)",
+            "分量の目安",
             ROUND("価格（円/100g）", 1) AS "価格（円/100g）",
             ROUND("品目金額(円)", 0) AS "品目金額(円)",
             ROUND("エネルギー", 2) AS "エネルギー",
@@ -67,6 +68,7 @@ rows:
           SELECT
             '合計',
             ROUND(SUM("必要グラム数(g)"), 1) AS "必要グラム数(g)",
+            CAST(NULL AS VARCHAR) AS "分量の目安",
             CAST(NULL AS DOUBLE) AS "価格（円/100g）",
             ROUND(SUM("品目金額(円)"), 0) AS "品目金額(円)",
             ROUND(SUM("エネルギー"), 2) AS "エネルギー",
